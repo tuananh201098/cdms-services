@@ -1,0 +1,73 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cdms-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cdms_db}
+      POSTGRES_USER: ${POSTGRES_USER:-cdms_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cdms_pass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - cdms_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cdms_user} -d ${POSTGRES_DB:-cdms_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - cdms-net
+
+  vietful-emulator:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.python
+      args:
+        MODULE: vietful-emulator
+    container_name: vietful-emulator
+    environment:
+      SERVER_PORT: 8081
+      EMULATOR_SEED_COUNT: 50
+      EMULATOR_MUTATE_ENABLED: "true"
+      EMULATOR_MUTATE_INTERVAL_MS: 10000
+      EMULATOR_WEBHOOK_TARGET_URL: http://cdms-service:8080/api/v1/cdms/webhooks/vietful
+      EMULATOR_WEBHOOK_SECRET: ${CDMS_WEBHOOK_SECRET:-ksynerx-vietful-secret-2026}
+    ports:
+      - "8081:8081"
+    restart: unless-stopped
+    networks:
+      - cdms-net
+
+  cdms-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+    container_name: cdms-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-cdms_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-cdms_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-cdms_pass}
+      CDMS_VIETFUL_BASE_URL: http://vietful-emulator:8081
+      CDMS_POLLING_ENABLED: "true"
+      CDMS_POLLING_INTERVAL_MS: 15000
+      CDMS_POLLING_PAGE_SIZE: 25
+      CDMS_WEBHOOK_SECRET: ${CDMS_WEBHOOK_SECRET:-ksynerx-vietful-secret-2026}
+      CDMS_WEBHOOK_VERIFY_SIGNATURE: "true"
+      CDMS_RETRY_INTERVAL_MS: 10000
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    networks:
+      - cdms-net
+
+volumes:
+  cdms_pgdata:
+
+networks:
+  cdms-net:
+    driver: bridge

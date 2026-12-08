@@ -1,0 +1,32 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: cdms-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/cdms_db}
+    username: ${SPRING_DATASOURCE_USERNAME:cdms_user}
+    password: ${SPRING_DATASOURCE_PASSWORD:cdms_pass}
+    hikari:
+      connection-timeout: 5000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 25MB
+
+cdms:
+  vietful-base-url: ${CDMS_VIETFUL_BASE_URL:http://localhost:8081}
+  polling-enabled: ${CDMS_POLLING_ENABLED:true}
+  polling-interval-ms: ${CDMS_POLLING_INTERVAL_MS:15000}
+  polling-page-size: ${CDMS_POLLING_PAGE_SIZE:25}
+  webhook-secret: ${CDMS_WEBHOOK_SECRET:ksynerx-vietful-secret-2026}
+  webhook-verify-signature: ${CDMS_WEBHOOK_VERIFY_SIGNATURE:true}
+  retry-interval-ms: ${CDMS_RETRY_INTERVAL_MS:10000}
